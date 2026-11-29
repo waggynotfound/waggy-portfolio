@@ -1,0 +1,6 @@
+# Vercel credentials and local environment overrides belong off GitHub.
+.env
+.env.*
+!.env.example
+.vercel/
+node_modules/

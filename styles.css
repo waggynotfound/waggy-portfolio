@@ -1371,6 +1371,11 @@ html.smooth { scroll-behavior: auto; }
 }
 .platform-pair .section-head { align-content: start; margin: 0; }
 .platform-pair .btn { justify-self: start; }
+.listening-links { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1rem; }
+.platform-pair .feed-status { font: 400 .78rem/1.5 var(--mono); }
+.platform-pair .feed-note { display: block; color: var(--muted); font-size: .88rem; }
+.platform-pair .feed-note::before { content: none; }
+.platform-pair :is(.sp-name-a, .sp-t, .sp-a) { overflow-wrap: anywhere; }
 @media (min-width: 48rem) {
   .platform-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1431,7 +1436,7 @@ html.smooth { scroll-behavior: auto; }
 
 .sp-list li {
   display: grid;
-  grid-template-columns: 1.2rem minmax(0, 1fr) 20% 2.2rem;
+  grid-template-columns: 1.2rem minmax(0, 1fr) 20% minmax(2.2rem, max-content);
   align-items: center;
   gap: clamp(.4rem, 1vw, .9rem);
   padding: .42rem 0;

@@ -120,7 +120,7 @@
           <div class="np-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
           <div class="np-text">
             <span class="np-label">now playing</span>
-            <span class="np-track" data-np title="Boards of Canada — Roygbiv">Boards of Canada — Roygbiv</span>
+            <span class="np-track" data-np>Checking Last.fm…</span>
           </div>
         </div>
 
@@ -448,11 +448,19 @@
           </a>
         </li>
         <li>
-          <a class="soc" href="#spotify" aria-label="See my Spotify stats" style="--brand:#1DB954">
+          <a class="soc" href="#spotify" aria-label="See my listening stats from Last.fm" style="--brand:#1DB954">
             <svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"/></svg>
             <span class="soc-name">spotify</span>
             <span class="soc-handle">see my stats ↓</span>
             <span class="soc-sign" aria-hidden="true">↓</span>
+          </a>
+        </li>
+        <li>
+          <a class="soc" href="https://www.reddit.com/user/waggynotfound/" target="_blank" rel="noopener" style="--brand:#FF4500">
+            <svg class="soc-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11.5"/><g stroke="#fff" stroke-linejoin="round"><path d="m12 11 2-6 4 1" stroke-width="1.5" fill="none"/><circle cx="18.5" cy="6.3" r="1.4" fill="#fff"/><circle cx="5.3" cy="12" r="1.8" fill="#fff"/><circle cx="18.7" cy="12" r="1.8" fill="#fff"/><ellipse cx="12" cy="14" rx="7" ry="4.7" fill="#fff"/></g><g fill="#FF4500"><circle cx="9.3" cy="13.3" r="1.15"/><circle cx="14.7" cy="13.3" r="1.15"/></g><path d="M9 15.8q3 2.2 6 0" fill="none" stroke="#FF4500" stroke-width="1.1" stroke-linecap="round"/></svg>
+            <span class="soc-name">reddit</span>
+            <span class="soc-handle">u/waggynotfound</span>
+            <span class="soc-sign" aria-hidden="true">↗</span>
           </a>
         </li>
       </ul>
@@ -463,68 +471,49 @@
     <div class="shell platform-pair">
       <section class="spotify" id="spotify">
         <div class="section-head">
-          <h2 class="sec-title sp-title" data-reveal data-split data-parallax="0.05">Spotify</h2>
-          <p data-reveal style="--d:.08s">What has been on rotation. Wired to my profile below.</p>
+          <h2 class="sec-title sp-title" data-reveal data-split data-parallax="0.05">Last.fm</h2>
+          <p class="feed-status" role="status" data-feed-status>Listening stats from Last.fm.</p>
         </div>
 
         <div class="sp-stats" data-reveal>
-          <div class="sp-stat"><span class="sp-num" data-count="7058">7,058</span><span class="sp-key">scrobbles</span></div>
-          <div class="sp-stat"><span class="sp-num" data-count="772">772</span><span class="sp-key">artists on rotation</span></div>
-          <div class="sp-stat"><span class="sp-num">2026</span><span class="sp-key">listening since</span></div>
+          <div class="sp-stat"><span class="sp-num" data-stat="scrobbles">—</span><span class="sp-key">scrobbles</span></div>
+          <div class="sp-stat"><span class="sp-num" data-stat="artists">—</span><span class="sp-key">artists listened to</span></div>
+          <div class="sp-stat"><span class="sp-num" data-stat="since">—</span><span class="sp-key">member since</span></div>
         </div>
 
         <div class="sp-card" data-reveal>
-          <h3 class="sp-h">Top artists</h3>
-          <ol class="sp-list">
-            <li><span class="sp-name-a">Kanye West</span><span class="sp-bar"><i style="--w:100%"></i></span><span class="sp-plays">477</span></li>
-            <li><span class="sp-name-a">Radiohead</span><span class="sp-bar"><i style="--w:41%"></i></span><span class="sp-plays">194</span></li>
-            <li><span class="sp-name-a">Joji</span><span class="sp-bar"><i style="--w:36%"></i></span><span class="sp-plays">170</span></li>
-            <li><span class="sp-name-a">PinkPantheress</span><span class="sp-bar"><i style="--w:33%"></i></span><span class="sp-plays">159</span></li>
-            <li><span class="sp-name-a">Daft Punk</span><span class="sp-bar"><i style="--w:31%"></i></span><span class="sp-plays">150</span></li>
-          </ol>
+          <h3 class="sp-h">Top artists · All time</h3>
+          <ol class="sp-list" data-chart="topArtists"></ol>
         </div>
         <div class="sp-card" data-reveal style="--d:.1s">
-          <h3 class="sp-h">On repeat</h3>
-          <ol class="sp-tracks">
-            <li><span class="sp-t">Harvey</span><span class="sp-a">Her's</span></li>
-            <li><span class="sp-t">Supermassive Black Hole</span><span class="sp-a">Muse</span></li>
-            <li><span class="sp-t">Cry</span><span class="sp-a">Cigarettes After Sex</span></li>
-            <li><span class="sp-t">I Don't Know</span><span class="sp-a">Erika</span></li>
-            <li><span class="sp-t">Jane!</span><span class="sp-a">The Long Faces</span></li>
-          </ol>
+          <h3 class="sp-h">On repeat · Last 7 days</h3>
+          <ol class="sp-tracks" data-chart="topTracks"></ol>
         </div>
-        <a class="btn sp-btn" href="https://open.spotify.com/user/313pkzva6nxdve7wllkh22uwzwdm?si=ced6cf285ca94421" target="_blank" rel="noopener" data-magnet>Open my Spotify profile</a>
+        <div class="listening-links">
+          <a class="btn" href="https://www.last.fm/user/waggynotfound" target="_blank" rel="noopener">Open my Last.fm profile</a>
+          <a class="link" href="https://open.spotify.com/user/313pkzva6nxdve7wllkh22uwzwdm?si=ced6cf285ca94421" target="_blank" rel="noopener">Spotify profile ↗</a>
+        </div>
       </section>
 
       <section class="steam" id="steam">
         <div class="section-head">
           <h2 class="sec-title st-title" data-reveal data-split data-parallax="0.05">Steam</h2>
-          <p data-reveal style="--d:.08s">The backlog is not a problem. It is a library.</p>
+          <p class="feed-status" role="status" data-feed-status>Public stats from Steam.</p>
         </div>
 
         <div class="sp-stats st-stats" data-reveal>
-          <div class="sp-stat"><span class="sp-num" data-count="36">0</span><span class="sp-key">games owned</span></div>
-          <div class="sp-stat"><span class="sp-num" data-count="484">0</span><span class="sp-key">hours played</span></div>
-          <div class="sp-stat"><span class="sp-num" data-count="10">0</span><span class="sp-key">steam level</span></div>
+          <div class="sp-stat"><span class="sp-num" data-stat="gamesOwned">—</span><span class="sp-key">games owned</span></div>
+          <div class="sp-stat"><span class="sp-num" data-stat="hoursPlayed">—</span><span class="sp-key">hours played</span></div>
+          <div class="sp-stat"><span class="sp-num" data-stat="level">—</span><span class="sp-key">Steam level</span></div>
         </div>
 
         <div class="sp-card" data-reveal>
-          <h3 class="sp-h">Most played</h3>
-          <ol class="sp-list">
-            <li><span class="sp-name-a">Brawlhalla</span><span class="sp-bar st-bar"><i style="--w:100%"></i></span><span class="sp-plays">152h</span></li>
-            <li><span class="sp-name-a">Counter-Strike 2</span><span class="sp-bar st-bar"><i style="--w:68%"></i></span><span class="sp-plays">103h</span></li>
-            <li><span class="sp-name-a">Euro Truck Simulator 2</span><span class="sp-bar st-bar"><i style="--w:45%"></i></span><span class="sp-plays">68h</span></li>
-            <li><span class="sp-name-a">THE FINALS</span><span class="sp-bar st-bar"><i style="--w:41%"></i></span><span class="sp-plays">63h</span></li>
-            <li><span class="sp-name-a">Wallpaper Engine</span><span class="sp-bar st-bar"><i style="--w:20%"></i></span><span class="sp-plays">30h</span></li>
-          </ol>
+          <h3 class="sp-h">Most played · All time</h3>
+          <ol class="sp-list" data-chart="mostPlayed"></ol>
         </div>
         <div class="sp-card" data-reveal style="--d:.1s">
-          <h3 class="sp-h">Currently grinding</h3>
-          <ol class="sp-tracks">
-            <li><span class="sp-t">Euro Truck Simulator 2</span><span class="sp-a">7h this week</span></li>
-            <li><span class="sp-t">Wallpaper Engine</span><span class="sp-a">5h this week</span></li>
-            <li><span class="sp-t">THE FINALS</span><span class="sp-a">4h this week</span></li>
-          </ol>
+          <h3 class="sp-h">Recently played · Last 2 weeks</h3>
+          <ol class="sp-tracks" data-chart="recent"></ol>
         </div>
         <a class="btn st-btn" href="https://steamcommunity.com/id/waggynotfound/" target="_blank" rel="noopener" data-magnet>Open my Steam profile</a>
       </section>
@@ -582,7 +571,9 @@
   </form>
 </div>
 
+<script src="lastfm.js"></script>
 <script src="main.js"></script>
+<script src="platform-stats.js"></script>
 <script src="cursor.js"></script>
 <script src="github-activity.js"></script>
 </body>

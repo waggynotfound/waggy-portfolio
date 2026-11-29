@@ -154,6 +154,8 @@
   updateParallax();
 
   const remeasure = () => { measureScrub(); measureParallax(); updateScrub(); updateParallax(); };
+  const statsLayout = document.querySelector('.platform-pair');
+  if (statsLayout && 'ResizeObserver' in window) new ResizeObserver(remeasure).observe(statsLayout);
   window.addEventListener("resize", () => {
     clearTimeout(remeasure._t);
     remeasure._t = setTimeout(remeasure, 150);
@@ -695,13 +697,9 @@
     };
 
     let lastText = "";
-    const FM_USER = "waggynotfound";
-    const FM_KEY = "18b14514582a4fa439fabdcd5ebe9ca1";
     const refresh = async () => {
       try {
-        const res = await fetch("https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=" + FM_USER + "&api_key=" + FM_KEY + "&format=json&limit=1");
-        if (!res.ok) return;
-        const data = await res.json();
+        const data = await window.WaggyLastFm.getRecentTracks();
         const raw = (data.recenttracks && data.recenttracks.track) || [];
         const list = Array.isArray(raw) ? raw : [raw];
         const t = list[0];
@@ -716,7 +714,10 @@
           swapTo(text);
         }
         if (npLabel) npLabel.textContent = isNow ? "now playing - live" : "last played - live";
-      } catch (err) {}
+      } catch {
+        if (!lastText) npTrack.textContent = "Track unavailable";
+        if (npLabel) npLabel.textContent = lastText ? "last checked" : "Last.fm";
+      }
     };
     refresh();
     setInterval(refresh, 20000);
