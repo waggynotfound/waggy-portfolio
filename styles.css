@@ -651,6 +651,10 @@ main { position: relative; z-index: 2; }
   background: #6EE7A8; box-shadow: 0 0 10px rgba(110, 231, 168, .8);
   flex: none; align-self: center;
 }
+.status-dot-closed {
+  background: #F23F43; box-shadow: 0 0 10px rgba(242, 63, 67, .85);
+}
+
 
 .scroll-hint {
   position: absolute;
