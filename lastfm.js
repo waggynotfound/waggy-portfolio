@@ -1,16 +1,16 @@
-/* Public, read-only Last.fm data for the portfolio. No session or relay needed. */
+/* Public, read-only Last.fm data for the portfolio. Fetches via our own /api/lastfm-stats
+   proxy so the API key never reaches the browser and CORS is not an issue. */
 (() => {
   "use strict";
 
   const FM_USER = "waggynotfound";
-  const FM_KEY = "18b14514582a4fa439fabdcd5ebe9ca1";
 
   async function request(method, params = {}) {
-    const query = new URLSearchParams({ method, user: FM_USER, api_key: FM_KEY, format: "json", ...params });
+    const query = new URLSearchParams({ method, user: FM_USER, format: "json", ...params });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch("https://ws.audioscrobbler.com/2.0/?" + query, { signal: controller.signal, cache: "no-store" });
+      const res = await fetch("/api/lastfm-stats?" + query, { signal: controller.signal, cache: "no-store" });
       if (!res.ok) throw new Error("Last.fm request failed");
       const data = await res.json();
       if (!data || typeof data !== "object" || "error" in data) throw new Error("Last.fm data unavailable");
