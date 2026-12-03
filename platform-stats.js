@@ -26,14 +26,14 @@
     list.replaceChildren(...rows.slice(0, 5).map(row => {
       const li = make('li');
       li.append(make('span', ranked ? 'sp-name-a' : 'sp-t', row.name));
-      if (ranked) {
-        const bar = make('span', games ? 'sp-bar st-bar' : 'sp-bar');
+      if (games) {
+        const bar = make('span', 'sp-bar st-bar');
         const fill = make('i');
         fill.style.setProperty('--w', (100 * value(row) / max) + '%');
         bar.setAttribute('aria-hidden', 'true');
         bar.append(fill);
-        li.append(bar, make('span', 'sp-plays', games ? duration(row.minutes) : numbers.format(row.plays)));
-      } else {
+        li.append(bar, make('span', 'sp-plays', duration(row.minutes)));
+      } else if (!ranked) {
         li.append(make('span', 'sp-a', key === 'recent' ? duration(row.minutes) : row.artist));
       }
       return li;
