@@ -36,7 +36,7 @@
     // null values so the panel shows dashes instead of crashing.
     const [profile, topArtists, topTracks] = await Promise.all([
       request("/v1/me").catch(() => null),
-      request("/v1/me/top/artists", { limit: "5", time_range: "long_term" }).catch(() => null),
+      request("/v1/me/top/artists", { limit: "5", time_range: "short_term" }).catch(() => null),
       request("/v1/me/top/tracks", { limit: "5", time_range: "short_term" }).catch(() => null)
     ]);
 
@@ -46,8 +46,10 @@
 
     const topArtistsList = (topArtists?.items || []).map(row => {
       const name = text(row?.name);
-      const followersCount = count(row?.followers?.total);
-      return name && followersCount !== null ? { name, plays: followersCount } : null;
+      // Spotify doesn't provide "minutes listened per artist" via its public API.
+      // Using popularity score (0-100) instead as the metric.
+      const popularity = count(row?.popularity);
+      return name && popularity !== null ? { name, plays: popularity } : null;
     }).filter(Boolean);
 
     const topTracksList = (topTracks?.items || []).map(row => {
