@@ -720,7 +720,7 @@
       }
     };
     refresh();
-    setInterval(refresh, 20000);
+    setInterval(refresh, 10000);
   }
   /* 17b. discord presence via lanyard ---------------------- */
   const DISCORD_ID = "1098532427426693120";
