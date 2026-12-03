@@ -1,4 +1,4 @@
-/* Live profile panels. Public Last.fm reads go directly to Last.fm; Steam uses our server. */
+/* Live profile panels. Public Spotify reads go via our server; Steam uses our server. */
 (() => {
   'use strict';
   const interval = 5 * 60 * 1000;
@@ -99,6 +99,6 @@
     document.addEventListener('visibilitychange', update);
     window.addEventListener('online', () => { checkedAt = 0; update(); });
   }
-  panel('spotify', 'Last.fm', () => window.WaggyLastFm.getStats());
+  panel('spotify', 'Spotify', () => window.WaggySpotify.getStats());
   panel('steam', 'Steam', getSteam);
 })();

@@ -683,7 +683,7 @@
     refreshBanner();
   }
 
-  /* 17. now playing - live Last.fm (latest track only) ----- */
+  /* 17. now playing - live Spotify (latest track only) ----- */
   const npTrack = document.querySelector("[data-np]");
   const npLabel = document.querySelector(".np-label");
   if (npTrack) {
@@ -699,7 +699,7 @@
     let lastText = "";
     const refresh = async () => {
       try {
-        const data = await window.WaggyLastFm.getRecentTracks();
+        const data = await window.WaggySpotify.getRecentTracks();
         const raw = (data.recenttracks && data.recenttracks.track) || [];
         const list = Array.isArray(raw) ? raw : [raw];
         const t = list[0];
@@ -716,7 +716,7 @@
         if (npLabel) npLabel.textContent = isNow ? "now playing - live" : "last played - live";
       } catch {
         if (!lastText) npTrack.textContent = "Track unavailable";
-        if (npLabel) npLabel.textContent = lastText ? "last checked" : "Last.fm";
+        if (npLabel) npLabel.textContent = lastText ? "last checked" : "Spotify";
       }
     };
     refresh();
