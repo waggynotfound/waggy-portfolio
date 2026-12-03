@@ -1,28 +1,37 @@
 'use strict';
 
-// Proxy for Spotify Web API. Uses Client Credentials flow to get an app access
-// token server-side, so the browser never sees client_id/client_secret and
-// CORS is not an issue.
+// Proxy for Spotify Web API. Supports two auth modes:
+// 1. Client Credentials (no user login) — public endpoints: search, artist/track lookup
+// 2. Authorization Code (user logged in via /api/spotify-auth) — personal endpoints:
+//    /v1/me/top/artists, /v1/me/top/tracks, /v1/me/player/recently-played
 //
-// Personal listening data (your top artists, recently played, etc.) requires
-// Spotify OAuth2 user authorization. This proxy supports public endpoints via
-// Client Credentials (search, artist/track lookup). To add personal stats,
-// extend this file to handle the Authorization Code flow with a redirect URI.
+// The browser sends cookies automatically (same-origin), so a logged-in user's
+// access token is read from the spotify_access_token cookie.
 
 const CLIENT_ID = process.env.SPOTIFY_CLIENT_ID?.trim();
 const CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET?.trim();
 
-let cachedToken = null;
-let tokenExpiresAt = 0;
+let cachedClientToken = null;
+let clientTokenExpiresAt = 0;
+
+function parseCookies(cookieHeader) {
+  if (!cookieHeader) return {};
+  return Object.fromEntries(
+    cookieHeader.split(';').map(part => {
+      const [key, ...valueParts] = part.split('=');
+      return [key.trim(), valueParts.join('=')];
+    })
+  );
+}
 
 async function failure(res, status, error) {
   res.setHeader('Cache-Control', 'no-store');
   return res.status(status).json({ error });
 }
 
-async function getAccessToken() {
-  if (cachedToken && Date.now() < tokenExpiresAt - 60) {
-    return cachedToken;
+async function getClientAccessToken() {
+  if (cachedClientToken && Date.now() < clientTokenExpiresAt - 60) {
+    return cachedClientToken;
   }
   if (!CLIENT_ID || !CLIENT_SECRET) throw new Error('not_configured');
 
@@ -38,9 +47,30 @@ async function getAccessToken() {
   });
   if (!res.ok) throw new Error('Spotify token failed');
   const data = await res.json();
-  cachedToken = data.access_token;
-  tokenExpiresAt = Date.now() + (data.expires_in * 1000);
-  return cachedToken;
+  cachedClientToken = data.access_token;
+  clientTokenExpiresAt = Date.now() + (data.expires_in * 1000);
+  return cachedClientToken;
+}
+
+async function refreshAccessToken(refreshToken) {
+  if (!CLIENT_ID || !CLIENT_SECRET) throw new Error('not_configured');
+
+  const credentials = Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+  const res = await fetch('https://accounts.spotify.com/api/token', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Basic ${credentials}`,
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error('Spotify token refresh failed');
+  const data = await res.json();
+  return { access_token: data.access_token, expires_in: data.expires_in };
 }
 
 module.exports = async function handler(req, res) {
@@ -55,30 +85,61 @@ module.exports = async function handler(req, res) {
     return failure(res, 400, 'unavailable');
   }
 
-  let token;
-  try {
-    token = await getAccessToken();
-  } catch {
-    return failure(res, 502, 'unavailable');
+  // Determine which token to use: user cookie first, then client credentials
+  const cookies = parseCookies(req.headers.cookie);
+  let token = cookies.spotify_access_token;
+  let isUserToken = !!token;
+  let refreshToken = cookies.spotify_refresh_token || null;
+
+  if (!token) {
+    try {
+      token = await getClientAccessToken();
+    } catch {
+      return failure(res, 502, 'unavailable');
+    }
   }
 
-  // Build the Spotify API URL. Endpoint is a path like /v1/search or /v1/artists/{id}
+  // Build the Spotify API URL
   const url = new URL(`https://api.spotify.com${endpoint}`);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') url.searchParams.set(key, value);
   }
 
-  try {
-    const upstream = await fetch(url.toString(), {
-      headers: { 'Authorization': `Bearer ${token}` },
+  async function fetchWithToken(bearerToken) {
+    return fetch(url.toString(), {
+      headers: { 'Authorization': `Bearer ${bearerToken}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
-    if (!upstream.ok) throw new Error('Spotify request failed');
-    const data = await upstream.json();
-    res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
-    return res.status(200).json(data);
+  }
+
+  let upstream;
+  try {
+    upstream = await fetchWithToken(token);
   } catch {
     return failure(res, 502, 'unavailable');
   }
+
+  // If 401 and we have a refresh token, try refreshing once
+  if (upstream.status === 401 && isUserToken && refreshToken) {
+    try {
+      const refreshed = await refreshAccessToken(refreshToken);
+      token = refreshed.access_token;
+      upstream = await fetchWithToken(token);
+
+      // Set the new access token cookie
+      res.setHeader('Set-Cookie', `spotify_access_token=${token}; Path=/; HttpOnly; MaxAge=${refreshed.expires_in || 3600}; SameSite=Lax`);
+    } catch {
+      return failure(res, 401, 'token_expired');
+    }
+  }
+
+  if (!upstream.ok) {
+    if (upstream.status === 401) return failure(res, 401, 'token_expired');
+    return failure(res, 502, 'unavailable');
+  }
+
+  const data = await upstream.json();
+  res.setHeader('Cache-Control', isUserToken ? 'private, max-age=0' : 'public, max-age=0, s-maxage=300');
+  return res.status(200).json(data);
 };

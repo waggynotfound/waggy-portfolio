@@ -5,10 +5,14 @@ After the project syncs, publish the updated site **including `spotify.js`, `pla
 ## Connect Spotify on Vercel
 
 1. Open the portfolio project in Vercel → **Settings → Environment Variables**. Add `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` to Production (and Preview if you want it there). Get these from https://developer.spotify.com/dashboard — create an app and use its Client ID and Client Secret. Never paste them into chat, frontend JS, a public repo or an example file.
-2. Deploy the updated repo, or choose **Deployments → Redeploy** after changing the environment variables. Framework preset: Other. Root directory: the directory containing `index.html` AND `api/`. Leave the build command empty.
-3. On the deployed origin, open `/api/spotify-stats?endpoint=/v1/search&q=waggynotfound&type=artist`: expect JSON with Spotify search results. `not_configured` = missing environment variables; `unavailable` = upstream/access problem. An HTML page or 404 means the function was not deployed. A local static preview will not run the function; use Vercel's development server for an end-to-end local preview.
-
-**Important:** Spotify's Web API requires OAuth2 user authorization for personal listening data (your top artists, top tracks, recently played, followers count). The `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` above use the **Client Credentials flow**, which only supports public endpoints (search, artist/track lookup). To show your personal Spotify stats, you'd need to add the **Authorization Code flow** with a redirect URI (e.g. `/api/spotify-callback`) and have you log in to Spotify to grant permissions. Let me know if you want to set that up.
+2. In your Spotify app dashboard (https://developer.spotify.com/dashboard), add this Redirect URI:
+   `https://waggynotfound.vercel.app/api/spotify-callback`
+   Then save the app.
+3. Deploy the updated repo, or choose **Deployments → Redeploy** after changing the environment variables. Framework preset: Other. Root directory: the directory containing `index.html` AND `api/`. Leave the build command empty.
+4. To connect your personal Spotify account, visit:
+   `https://waggynotfound.vercel.app/api/spotify-auth`
+   Log in to Spotify and grant permissions. You'll be redirected back to the site and your stats will load.
+5. On the deployed origin, open `/api/spotify-stats?endpoint=/v1/search?q=test&type=artist`: expect JSON with Spotify search results. `not_configured` = missing environment variables; `unavailable` = upstream/access problem. An HTML page or 404 means the function was not deployed.
 
 ## Connect Steam on Vercel
 
@@ -19,7 +23,7 @@ After the project syncs, publish the updated site **including `spotify.js`, `pla
 
 ## Data and refresh
 
-- **Spotify** uses your `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` (server-side only) for public API access via Client Credentials. Personal listening stats require OAuth2 user authorization (not yet configured). The small Now Playing widget polls Spotify every 20 seconds via `/api/spotify-stats`.
+- **Spotify** uses your `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` (server-side only). Personal listening stats (top artists, top tracks, recently played, followers) require OAuth2 user login via `/api/spotify-auth`. Tokens are stored in HTTP-only cookies and refreshed automatically. Public search/lookup works without login via Client Credentials.
 - **Steam** requests owned games (including played free games), total library hours, level, lifetime ranking and recent playtime for Steam's **last 14 days**. The browser never receives the API key. Values that are hidden or unavailable appear as a dash, not as zero.
 - Both panels refresh on load and about every five minutes while the tab is visible. During a temporary outage the current tab may retain an earlier response, marked with its original time. No sample stats are shown as live.
 

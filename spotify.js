@@ -1,10 +1,7 @@
-/* Public Spotify data for the portfolio. Fetches via our own /api/spotify-stats
-   proxy so client credentials never reach the browser and CORS is not an issue.
-
-   NOTE: Personal listening data (your top artists, recently played, etc.)
-   requires Spotify OAuth2 user authorization. This client uses Client Credentials
-   for public endpoints (search, artist/track lookup). To add personal stats,
-   extend the proxy to handle the Authorization Code flow.
+/* Spotify data for the portfolio. Fetches via our own /api/spotify-stats proxy.
+   Public endpoints (search, artist/track lookup) work with Client Credentials.
+   Personal stats (top artists, top tracks, recently played) require OAuth2 user
+   login — visit /api/spotify-auth to connect your Spotify account.
 */
 (() => {
   "use strict";
@@ -14,7 +11,10 @@
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const res = await fetch("/api/spotify-stats?" + query.toString() + (query.toString() ? "&" : "") + "endpoint=" + encodeURIComponent(endpoint), { signal: controller.signal, cache: "no-store" });
+      const res = await fetch(
+        "/api/spotify-stats?" + query.toString() + (query.toString() ? "&" : "") + "endpoint=" + encodeURIComponent(endpoint),
+        { signal: controller.signal, cache: "no-store" }
+      );
       if (!res.ok) throw new Error("Spotify request failed");
       const data = await res.json();
       if (!data || typeof data !== "object" || data.error) throw new Error("Spotify data unavailable");
@@ -32,9 +32,42 @@
   const text = value => typeof value === "string" ? value.trim() : "";
 
   async function getStats() {
-    // Public endpoints available via Client Credentials.
-    // Personal stats (top artists, top tracks, recently played) need OAuth2 user auth.
-    throw new Error("Spotify personal stats require OAuth2 user authorization");
+    // Personal endpoints require OAuth2 user login. If not connected, return
+    // null values so the panel shows dashes instead of crashing.
+    const [profile, topArtists, topTracks] = await Promise.all([
+      request("/v1/me").catch(() => null),
+      request("/v1/me/top/artists", { limit: "5", time_range: "long_term" }).catch(() => null),
+      request("/v1/me/top/tracks", { limit: "5", time_range: "short_term" }).catch(() => null)
+    ]);
+
+    const followers = count(profile?.followers?.total);
+    const artists = count(topArtists?.total) ?? followers ?? null;
+    const since = null; // Spotify doesn't expose account creation date via Web API
+
+    const topArtistsList = (topArtists?.items || []).map(row => {
+      const name = text(row?.name);
+      const followersCount = count(row?.followers?.total);
+      return name && followersCount !== null ? { name, plays: followersCount } : null;
+    }).filter(Boolean);
+
+    const topTracksList = (topTracks?.items || []).map(row => {
+      const name = text(row?.name);
+      const artist = text(row?.artists?.[0]?.name);
+      return name && artist ? { name, artist } : null;
+    }).filter(Boolean);
+
+    if ([followers, artists, since, topArtistsList, topTracksList].every(value => value === null)) {
+      throw new Error("Spotify not connected — visit /api/spotify-auth to link your account");
+    }
+
+    return {
+      updatedAt: new Date().toISOString(),
+      scrobbles: followers,
+      artists,
+      since,
+      topArtists: topArtistsList.length ? topArtistsList : null,
+      topTracks: topTracksList.length ? topTracksList : null,
+    };
   }
 
   async function search(type, q, limit = 5) {
@@ -51,9 +84,25 @@
   }
 
   async function getRecentTracks() {
-    // Recently played requires Spotify OAuth2 user authorization (user-read-recently-played scope).
-    // Client Credentials flow cannot access personal listening data.
-    throw new Error("Spotify recently played requires OAuth2 user authorization");
+    const data = await request("/v1/me/player/recently-played", { limit: "1" });
+    const items = data?.items || [];
+    const item = items[0];
+    if (!item) return { recenttracks: { track: [] } };
+
+    const track = item.track;
+    const playedAt = item.played_at;
+    const nowPlaying = new Date(playedAt).getTime() > Date.now() - 60 * 60 * 1000; // within last hour
+
+    return {
+      recenttracks: {
+        track: [{
+          name: track?.name || "",
+          artist: track?.artists?.[0]?.name ? { "#text": track.artists[0].name } : "",
+          album: track?.album?.name || "",
+          "@attr": { nowplaying: nowPlaying ? "true" : "false" }
+        }]
+      }
+    };
   }
 
   window.WaggySpotify = { getStats, search, getArtist, getTrack, getRecentTracks };
