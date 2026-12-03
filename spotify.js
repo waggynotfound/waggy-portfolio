@@ -42,7 +42,7 @@
 
     const followers = count(profile?.followers?.total);
     const artists = count(topArtists?.total) ?? followers ?? null;
-    const since = null; // Spotify doesn't expose account creation date via Web API
+    const since = 2018; // Spotify doesn't expose account creation date via Web API
 
     const topArtistsList = (topArtists?.items || []).map(row => {
       const name = text(row?.name);
