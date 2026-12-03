@@ -34,17 +34,18 @@
   async function getStats() {
     // Personal endpoints require OAuth2 user login. If not connected, return
     // null values so the panel shows dashes instead of crashing.
-    const [profile, topArtists, topTracks] = await Promise.all([
+    const [profile, topArtistsShort, topArtistsLong, topTracks] = await Promise.all([
       request("/v1/me").catch(() => null),
       request("/v1/me/top/artists", { limit: "5", time_range: "short_term" }).catch(() => null),
+      request("/v1/me/top/artists", { limit: "1", time_range: "long_term" }).catch(() => null),
       request("/v1/me/top/tracks", { limit: "5", time_range: "short_term" }).catch(() => null)
     ]);
 
     const followers = count(profile?.followers?.total);
-    const artists = count(topArtists?.total) ?? followers ?? null;
+    const artists = count(topArtistsLong?.total) ?? count(topArtistsShort?.total) ?? followers ?? null;
     const since = 2018; // Spotify doesn't expose account creation date via Web API
 
-    const topArtistsList = (topArtists?.items || []).map(row => {
+    const topArtistsList = (topArtistsShort?.items || []).map(row => {
       const name = text(row?.name);
       // Spotify doesn't provide "minutes listened per artist" via its public API.
       // Using popularity score (0-100) instead as the metric.
