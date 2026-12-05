@@ -1,7 +1,7 @@
 'use strict';
 
 // Proxy for Spotify Web API. Supports two auth modes:
-// 1. Client Credentials (no user login) — public endpoints: search, artist/track lookup
+// 1. Client Credentials (no user login) — public endpoints: /v1/me, /v1/search, artist/track lookup
 // 2. Authorization Code (user logged in via /api/spotify-auth) — personal endpoints:
 //    /v1/me/top/artists, /v1/me/top/tracks, /v1/me/player/recently-played
 //
@@ -73,6 +73,9 @@ async function refreshAccessToken(refreshToken) {
   return { access_token: data.access_token, expires_in: data.expires_in };
 }
 
+// Personal endpoints that require OAuth2 user authorization
+const PERSONAL_ENDPOINTS = ['/v1/me/top/artists', '/v1/me/top/tracks', '/v1/me/player/recently-played'];
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET') {
     res.setHeader('Allow', 'GET');
@@ -85,6 +88,14 @@ module.exports = async function handler(req, res) {
     return failure(res, 400, 'unavailable');
   }
 
+  // Build the Spotify API URL
+  const url = new URL(`https://api.spotify.com${endpoint}`);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') url.searchParams.set(key, value);
+  }
+
+  const isPersonal = PERSONAL_ENDPOINTS.includes(endpoint);
+
   // Determine which token to use: user cookie first, then client credentials
   const cookies = parseCookies(req.headers.cookie);
   let token = cookies.spotify_access_token;
@@ -92,17 +103,19 @@ module.exports = async function handler(req, res) {
   let refreshToken = cookies.spotify_refresh_token || null;
 
   if (!token) {
+    // No user token — use client credentials
     try {
       token = await getClientAccessToken();
+      isUserToken = false;
     } catch {
       return failure(res, 502, 'unavailable');
     }
   }
 
-  // Build the Spotify API URL
-  const url = new URL(`https://api.spotify.com${endpoint}`);
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') url.searchParams.set(key, value);
+  // If personal endpoint but no user token, return empty data (not an error)
+  if (isPersonal && !isUserToken) {
+    res.setHeader('Cache-Control', 'private, max-age=0');
+    return res.status(200).json({});
   }
 
   async function fetchWithToken(bearerToken) {
@@ -130,12 +143,26 @@ module.exports = async function handler(req, res) {
       // Set the new access token cookie
       res.setHeader('Set-Cookie', `spotify_access_token=${token}; Path=/; HttpOnly; MaxAge=${refreshed.expires_in || 3600}; SameSite=Lax`);
     } catch {
-      return failure(res, 401, 'token_expired');
+      // Refresh failed — fall back to client credentials if not personal, otherwise return empty
+      if (isPersonal) {
+        res.setHeader('Cache-Control', 'private, max-age=0');
+        return res.status(200).json({});
+      }
+      try {
+        token = await getClientAccessToken();
+        upstream = await fetchWithToken(token);
+        if (!upstream.ok) return failure(res, 502, 'unavailable');
+      } catch {
+        return failure(res, 502, 'unavailable');
+      }
     }
   }
 
   if (!upstream.ok) {
-    if (upstream.status === 401) return failure(res, 401, 'token_expired');
+    if (upstream.status === 401 && isPersonal) {
+      res.setHeader('Cache-Control', 'private, max-age=0');
+      return res.status(200).json({});
+    }
     return failure(res, 502, 'unavailable');
   }
 

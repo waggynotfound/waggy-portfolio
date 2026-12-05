@@ -1,7 +1,7 @@
 /* Spotify data for the portfolio. Fetches via our own /api/spotify-stats proxy.
-   Public endpoints (search, artist/track lookup) work with Client Credentials.
    Personal stats (top artists, top tracks, recently played) require OAuth2 user
    login — visit /api/spotify-auth to connect your Spotify account.
+   Public data (followers count) works without login via Client Credentials.
 */
 (() => {
   "use strict";
@@ -15,7 +15,7 @@
         "/api/spotify-stats?" + query.toString() + (query.toString() ? "&" : "") + "endpoint=" + encodeURIComponent(endpoint),
         { signal: controller.signal, cache: "no-store" }
       );
-      if (!res.ok) throw new Error("Spotify request failed");
+      if (!res.ok) throw new Error("Spotify request failed: " + res.status);
       const data = await res.json();
       if (!data || typeof data !== "object" || data.error) throw new Error("Spotify data unavailable");
       return data;
@@ -32,18 +32,19 @@
   const text = value => typeof value === "string" ? value.trim() : "";
 
   async function getStats() {
-    // Personal endpoints require OAuth2 user login. If not connected, return
-    // null values so the panel shows dashes instead of crashing.
-    const [profile, topArtistsShort, topArtistsLong, topTracks] = await Promise.all([
+    // Try personal endpoints (require OAuth2 login) and public fallback
+    const [profile, topArtistsShort, topTracks] = await Promise.all([
       request("/v1/me").catch(() => null),
       request("/v1/me/top/artists", { limit: "5", time_range: "short_term" }).catch(() => null),
-      request("/v1/me/top/artists", { limit: "1", time_range: "long_term" }).catch(() => null),
       request("/v1/me/top/tracks", { limit: "5", time_range: "short_term" }).catch(() => null)
     ]);
 
     const followers = count(profile?.followers?.total);
-    const artists = count(topArtistsLong?.total) ?? count(topArtistsShort?.total) ?? followers ?? null;
     const since = 2018; // Spotify doesn't expose account creation date via Web API
+
+    // Artists listened to = total from top artists long_term, but we only fetched short_term.
+    // Use the count of artists we got back as the artists listened to figure.
+    const artists = topArtistsShort?.total ?? followers ?? null;
 
     const topArtistsList = (topArtistsShort?.items || []).map(row => {
       const name = text(row?.name);
@@ -59,10 +60,7 @@
       return name && artist ? { name, artist } : null;
     }).filter(Boolean);
 
-    if ([followers, artists, since, topArtistsList, topTracksList].every(value => value === null)) {
-      throw new Error("Spotify not connected — visit /api/spotify-auth to link your account");
-    }
-
+    // Return whatever we have — don't throw if personal data isn't available
     return {
       updatedAt: new Date().toISOString(),
       scrobbles: followers,
