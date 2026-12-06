@@ -1,12 +1,12 @@
 'use strict';
 
 // Proxy for Spotify Web API. Supports two auth modes:
-// 1. Client Credentials (no user login) — public endpoints: /v1/me, /v1/search, artist/track lookup
-// 2. Authorization Code (user logged in via /api/spotify-auth) — personal endpoints:
-//    /v1/me/top/artists, /v1/me/top/tracks, /v1/me/player/recently-played
+// 1. Client Credentials (no user login) — public endpoints
+// 2. Authorization Code (user logged in via /api/spotify-auth) — personal endpoints
 //
-// The browser sends cookies automatically (same-origin), so a logged-in user's
-// access token is read from the spotify_access_token cookie.
+// User access tokens are stored in HTTP-only cookies and auto-refreshed on expiry.
+// Refresh tokens last much longer (typically 60+ days), so you rarely need to
+// re-authenticate.
 
 const CLIENT_ID = process.env.SPOTIFY_CLIENT_ID?.trim();
 const CLIENT_SECRET = process.env.SPOTIFY_CLIENT_SECRET?.trim();
@@ -18,8 +18,9 @@ function parseCookies(cookieHeader) {
   if (!cookieHeader) return {};
   return Object.fromEntries(
     cookieHeader.split(';').map(part => {
-      const [key, ...valueParts] = part.split('=');
-      return [key.trim(), valueParts.join('=')];
+      const eq = part.indexOf('=');
+      if (eq === -1) return [part.trim(), ''];
+      return [part.slice(0, eq).trim(), part.slice(eq + 1)];
     })
   );
 }
@@ -43,7 +44,7 @@ async function getClientAccessToken() {
       'Content-Type': 'application/x-www-form-urlencoded',
     },
     body: 'grant_type=client_credentials',
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error('Spotify token failed');
   const data = await res.json();
@@ -66,14 +67,13 @@ async function refreshAccessToken(refreshToken) {
       grant_type: 'refresh_token',
       refresh_token: refreshToken,
     }),
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error('Spotify token refresh failed');
   const data = await res.json();
   return { access_token: data.access_token, expires_in: data.expires_in };
 }
 
-// Personal endpoints that require OAuth2 user authorization
 const PERSONAL_ENDPOINTS = ['/v1/me/top/artists', '/v1/me/top/tracks', '/v1/me/player/recently-played'];
 
 module.exports = async function handler(req, res) {
@@ -88,7 +88,6 @@ module.exports = async function handler(req, res) {
     return failure(res, 400, 'unavailable');
   }
 
-  // Build the Spotify API URL
   const url = new URL(`https://api.spotify.com${endpoint}`);
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '') url.searchParams.set(key, value);
@@ -96,77 +95,82 @@ module.exports = async function handler(req, res) {
 
   const isPersonal = PERSONAL_ENDPOINTS.includes(endpoint);
 
-  // Determine which token to use: user cookie first, then client credentials
+  // Read cookies
   const cookies = parseCookies(req.headers.cookie);
-  let token = cookies.spotify_access_token;
-  let isUserToken = !!token;
+  let accessToken = cookies.spotify_access_token;
   let refreshToken = cookies.spotify_refresh_token || null;
 
-  if (!token) {
-    // No user token — use client credentials
-    try {
-      token = await getClientAccessToken();
-      isUserToken = false;
-    } catch {
-      return failure(res, 502, 'unavailable');
-    }
-  }
-
-  // If personal endpoint but no user token, return empty data (not an error)
-  if (isPersonal && !isUserToken) {
-    res.setHeader('Cache-Control', 'private, max-age=0');
-    return res.status(200).json({});
-  }
-
-  async function fetchWithToken(bearerToken) {
+  async function fetchSpotify(token) {
     return fetch(url.toString(), {
-      headers: { 'Authorization': `Bearer ${bearerToken}` },
+      headers: { 'Authorization': `Bearer ${token}` },
       cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(10000),
     });
   }
 
-  let upstream;
-  try {
-    upstream = await fetchWithToken(token);
-  } catch {
-    return failure(res, 502, 'unavailable');
-  }
+  // 1. Try user access token if available
+  if (accessToken) {
+    let upstream = await fetchSpotify(accessToken);
 
-  // If 401 and we have a refresh token, try refreshing once
-  if (upstream.status === 401 && isUserToken && refreshToken) {
-    try {
-      const refreshed = await refreshAccessToken(refreshToken);
-      token = refreshed.access_token;
-      upstream = await fetchWithToken(token);
-
-      // Set the new access token cookie
-      res.setHeader('Set-Cookie', `spotify_access_token=${token}; Path=/; HttpOnly; MaxAge=${refreshed.expires_in || 3600}; SameSite=Lax`);
-    } catch {
-      // Refresh failed — fall back to client credentials if not personal, otherwise return empty
-      if (isPersonal) {
-        res.setHeader('Cache-Control', 'private, max-age=0');
-        return res.status(200).json({});
-      }
+    // 401: token expired — try refresh
+    if (upstream.status === 401 && refreshToken) {
       try {
-        token = await getClientAccessToken();
-        upstream = await fetchWithToken(token);
-        if (!upstream.ok) return failure(res, 502, 'unavailable');
+        const refreshed = await refreshAccessToken(refreshToken);
+        accessToken = refreshed.access_token;
+        res.setHeader('Set-Cookie', `spotify_access_token=${refreshed.access_token}; Path=/; HttpOnly; MaxAge=${refreshed.expires_in || 3600}; SameSite=Lax`);
+        upstream = await fetchSpotify(accessToken);
       } catch {
-        return failure(res, 502, 'unavailable');
+        // Refresh failed — try client credentials as fallback for non-personal
+        if (!isPersonal) {
+          try {
+            const clientToken = await getClientAccessToken();
+            upstream = await fetchSpotify(clientToken);
+          } catch {
+            return failure(res, 502, 'unavailable');
+          }
+        } else {
+          res.setHeader('Cache-Control', 'private, max-age=0');
+          return res.status(200).json({});
+        }
       }
     }
-  }
 
-  if (!upstream.ok) {
-    if (upstream.status === 401 && isPersonal) {
+    if (upstream.ok) {
+      const data = await upstream.json();
       res.setHeader('Cache-Control', 'private, max-age=0');
-      return res.status(200).json({});
+      return res.status(200).json(data);
+    }
+
+    // Non-401 error with user token
+    if (!isPersonal) {
+      try {
+        const clientToken = await getClientAccessToken();
+        upstream = await fetchSpotify(clientToken);
+        if (upstream.ok) {
+          const data = await upstream.json();
+          res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
+          return res.status(200).json(data);
+        }
+      } catch {}
     }
     return failure(res, 502, 'unavailable');
   }
 
-  const data = await upstream.json();
-  res.setHeader('Cache-Control', isUserToken ? 'private, max-age=0' : 'public, max-age=0, s-maxage=300');
-  return res.status(200).json(data);
+  // 2. No user token — use client credentials
+  if (!isPersonal) {
+    try {
+      const clientToken = await getClientAccessToken();
+      const upstream = await fetchSpotify(clientToken);
+      if (upstream.ok) {
+        const data = await upstream.json();
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300');
+        return res.status(200).json(data);
+      }
+    } catch {}
+    return failure(res, 502, 'unavailable');
+  }
+
+  // Personal endpoint with no user token → empty data, not an error
+  res.setHeader('Cache-Control', 'private, max-age=0');
+  return res.status(200).json({});
 };
