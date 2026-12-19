@@ -679,45 +679,6 @@
     refreshBanner();
   }
 
-  /* 17. now playing - live Spotify (latest track only) ----- */
-  const npTrack = document.querySelector("[data-np]");
-  const npLabel = document.querySelector(".np-label");
-  if (npTrack) {
-    const swapTo = (text) => {
-      npTrack.classList.add("np-swap");
-      setTimeout(() => {
-        npTrack.textContent = text;
-        npTrack.title = text;
-        npTrack.classList.remove("np-swap");
-      }, 320);
-    };
-
-    let lastText = "";
-    const refresh = async () => {
-      try {
-        const data = await window.WaggySpotify.getRecentTracks();
-        const raw = (data.recenttracks && data.recenttracks.track) || [];
-        const list = Array.isArray(raw) ? raw : [raw];
-        const t = list[0];
-        if (!t) return;
-        const artist = (t.artist && t.artist["#text"]) || "";
-        const name = t.name || "";
-        if (!artist || !name) return;
-        const isNow = t["@attr"] && t["@attr"].nowplaying === "true";
-        const text = artist + " — " + name;
-        if (text !== lastText) {
-          lastText = text;
-          swapTo(text);
-        }
-        if (npLabel) npLabel.textContent = isNow ? "now playing - live" : "last played - live";
-      } catch {
-        if (!lastText) npTrack.textContent = "Track unavailable";
-        if (npLabel) npLabel.textContent = lastText ? "last checked" : "Spotify";
-      }
-    };
-    refresh();
-    setInterval(refresh, 10000);
-  }
   /* 17b. discord presence via lanyard ---------------------- */
   const DISCORD_ID = "1098532427426693120";
   const dcard = document.getElementById("dcard");
