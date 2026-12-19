@@ -154,8 +154,6 @@
   updateParallax();
 
   const remeasure = () => { measureScrub(); measureParallax(); updateScrub(); updateParallax(); };
-  const statsLayout = document.querySelector('.platform-pair');
-  if (statsLayout && 'ResizeObserver' in window) new ResizeObserver(remeasure).observe(statsLayout);
   window.addEventListener("resize", () => {
     clearTimeout(remeasure._t);
     remeasure._t = setTimeout(remeasure, 150);
@@ -617,16 +615,14 @@
     });
 
     const cmds = {
-      help: () => "try: work, about, elsewhere, socials, spotify, steam, contact, top, uptime, whoami, ls, clear",
+      help: () => "try: work, about, elsewhere, socials, contact, top, uptime, whoami, ls, clear",
       work: () => { goSection("#work"); return "→ mounting /work"; },
       about: () => { goSection("#about"); return "→ mounting /about"; },
       elsewhere: () => { goSection("#elsewhere"); return "→ mounting /elsewhere"; },
       socials: () => { goSection("#socials"); return "→ mounting /socials"; },
-      spotify: () => { goSection("#spotify"); return "→ mounting /spotify"; },
-      steam: () => { goSection("#steam"); return "→ mounting /steam"; },
       contact: () => { goSection("#contact"); return "→ mounting /contact"; },
       top: () => { goSection("#top"); return "→ back to top"; },
-      ls: () => "work/  about/  elsewhere/  socials/  spotify/  steam/  contact/",
+      ls: () => "work/  about/  elsewhere/  socials/  contact/",
       whoami: () => "waggy — solo builder, GMT+5:30",
       uptime: () => {
         const u = document.querySelector("[data-uptime]");
